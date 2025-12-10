@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SmartReview Flashcards + Quiz + Stats</title>
+
+<style>
+/* -------------------- THEME VARIABLES -------------------- */
+:root {
+    --bg: #f4f4f4;
+    --text: #222;
+    --card: #ffffff;
+    --accent: #c62828;
+    --accent2: #8e24aa;
+}
+
+body.dark {
+    --bg: #121212;
+    --text: #eaeaea;
+    --card: #1f1f1f;
+    --accent: #ff5252;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    transition: 0.4s;
+}
+
+header {
+    background: var(--accent);
+    padding: 25px;
+    text-align: center;
+    color: white;
+    font-size: 1.4rem;
+}
+
+.container {
+    max-width: 900px;
+    margin: auto;
+    padding: 20px;
+}
+
+/* -------------------- SDG ICON -------------------- */
+.sdg-icon {
+    width: 85px;
+    margin: 20px auto;
+    display: block;
+}
+
+/* -------------------- FLASHCARD FLIP -------------------- */
+.flashcard {
+    width: 80%;
+    margin: 20px auto;
+    height: 170px;
+    perspective: 1000px;
+    cursor: pointer;
+}
+
+.flip-inner {
+    width: 100%;
+    height: 100%;
+    transition: transform .8s;
+    transform-style: preserve-3d;
+    position: relative;
+}
+
+.flipped {
+    transform: rotateY(180deg);
+}
+
+.side {
+    position: absolute;
+    width: 100%;
+    height: 70%;
+    background: var(--card);
+    border-radius: 12px;
+    backface-visibility: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    font-size: 1.3rem;
+}
+
+.back {
+    transform: rotateY(180deg);
+}
+
+/* -------------------- BUTTONS -------------------- */
+.btn-row {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 10px;
+}
+
+button {
+    padding: 30px 18px;
+    border: none;
+    border-radius: 6px;
+    color: white;
+    font-size: 1rem;
+    cursor: pointer;
+}
+
+.known { background: #4caf50; }
+.review { background: #e53935; }
+.next { background: #1565c0; }
+.quiz-btn { background: var(--accent2); }
+.dark-toggle { background: #222; }
+.leader-btn { background: #ff8f00; }
+.stats-btn { background: #00897b; }
+
+/* -------------------- PROGRESS BAR -------------------- */
+.progress-container {
+    margin-top: 20px;
+    height: 12px;
+    background: #ccc;
+    border-radius: 6px;
+}
+.progress-bar {
+    height: 100%;
+    width: 0%;
+    background: var(--accent);
+    border-radius: 6px;
+    transition: width .3s;
+}
+
+/* -------------------- QUIZ MODE -------------------- */
+#quiz-section {
+    display: none;
+    background: var(--card);
+    padding: 20px;
+    border-radius: 12px;
+}
+
+.quiz-option {
+    padding: 12px;
+    background: var(--card);
+    border: 1px solid #888;
+    margin: 10px 0;
+    border-radius: 8px;
+    cursor: pointer;
+}
+.correct { background: #4caf50 !important; color: white; }
+.wrong { background: #e53935 !important; color: white; }
+
+/* -------------------- LEADERBOARD -------------------- */
+#leaderboard-section {
+    display: none;
+    background: var(--card);
+    padding: 20px;
+    border-radius: 12px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+}
+
+td, th {
+    padding: 10px;
+    border: 1px solid #aaa;
+}
+
+/* -------------------- STATISTICS DASHBOARD -------------------- */
+#stats-section {
+    display: none;
+    background: var(--card);
+    padding: 20px;
+    border-radius: 12px;
+}
+
+.bar-chart {
+    display: flex;
+    align-items: flex-end;
+    gap: 6px;
+    height: 150px;
+    margin: 20px 0;
+    border-left: 2px solid #333;
+    border-bottom: 2px solid #333;
+    padding-left: 4px;
+}
+
+.bar {
+    width: 30px;
+    background: var(--accent2);
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    color: white;
+    font-size: 0.8rem;
+    border-radius: 4px 4px 0 0;
+}
+
+/* -------------------- CARD CREATOR -------------------- */
+.card-editor {
+    background: var(--card);
+    padding: 15px;
+    border-radius: 10px;
+    margin-top: 20px;
+}
+
+input, select {
+    width: 100%;
+    padding: 10px;
+    margin: 6px 0;
+    border-radius: 8px;
+    border: 1px solid #888;
+}
+</style>
+</head>
+
+<body>
+
+<header>SmartReview Flashcards + Quiz + Stats</header>
+
+<div class="container">
+
+    <img class="sdg-icon" 
+         src="https://upload.wikimedia.org/wikipedia/commons/thumb/0/0b/Sustainable_Development_Goal_04.svg/2048px-Sustainable_Development_Goal_04.svg.png">
+
+    <h2>Select Category</h2>
+    <select id="category-select" onchange="loadCategory()">
+        <option value="SDG4">SDG 4: Quality Education</option>
+        <option value="Math">Math</option>
+        <option value="Science">Science</option>
+        <option value="English">English</option>
+        <option value="History">History</option>
+    </select>
+
+    <!-- FLASHCARD MODE -->
+    <div id="flashcard-mode">
+        <div class="flashcard" onclick="flipCard()">
+            <div class="flip-inner" id="flip-inner">
+                <div class="side front" id="front"></div>
+                <div class="side back" id="back"></div>
+            </div>
+        </div>
+
+        <div class="btn-row">
+            <button class="known" onclick="markKnown()">Known</button>
+            <button class="review" onclick="markReview()">Need Review</button>
+            <button class="next" onclick="nextCard()">Next</button>
+            <button class="quiz-btn" onclick="startQuiz()">Quiz Mode</button>
+            <button class="leader-btn" onclick="openLeaderboard()">Leaderboard</button>
+            <button class="stats-btn" onclick="openStats()">Quiz Stats</button>
+            <button class="dark-toggle" onclick="toggleDark()">Dark Mode</button>
+        </div>
+
+        <div class="progress-container">
+            <div class="progress-bar" id="progress-bar"></div>
+        </div>
+    </div>
+
+    <!-- QUIZ MODE -->
+    <div id="quiz-section">
+        <h2>Quiz (<span id="quiz-category"></span>) – Time left: 
+            <span id="timer">15</span>s
+        </h2>
+
+        <p id="quiz-question"></p>
+        <div id="quiz-options"></div>
+
+        <button class="next" onclick="nextQuiz()">Next</button>
+        <button class="quiz-btn" onclick="exitQuiz()">Exit</button>
+
+        <p id="quiz-score"></p>
+    </div>
+
+    <!-- LEADERBOARD -->
+    <div id="leaderboard-section">
+        <h2>Leaderboard – <span id="leader-cat"></span></h2>
+        <table>
+            <thead>
+                <tr><th>Rank</th><th>Score</th><th>Date</th></tr>
+            </thead>
+            <tbody id="leaderboard-table"></tbody>
+        </table>
+
+        <button class="next" onclick="closeLeaderboard()">Back</button>
+    </div>
+
+    <!-- STATISTICS DASHBOARD -->
+    <div id="stats-section">
+        <h2>Quiz Statistics</h2>
+        <div id="stats-summary"></div>
+        <div class="bar-chart" id="bar-chart"></div>
+        <table>
+            <thead>
+                <tr><th>Date</th><th>Category</th><th>Score</th></tr>
+            </thead>
+            <tbody id="stats-table"></tbody>
+        </table>
+
+        <button class="next" onclick="closeStats()">Back</button>
+    </div>
+
+    <!-- CARD CREATOR -->
+    <div class="card-editor">
+        <h3>Add Custom Flashcard</h3>
+        <input id="new-front" placeholder="Front (Question)">
+        <input id="new-back" placeholder="Back (Answer)">
+        <button class="next" onclick="addFlashcard()">Add</button>
+    </div>
+
+</div>
+
+<script>
+/* =======================================================
+   FLASHCARD DATA
+======================================================= */
+let categories = {
+    SDG4: [
+        { front: "What is SDG 4?", back: "Quality Education", score: 0 },
+        { front: "Why is education important?", back: "It breaks poverty cycles.", score: 0 }
+    ],
+    Math: [
+        { front: "5 + 7 = ?", back: "12", score: 0 },
+        { front: "9 × 3 = ?", back: "27", score: 0 }
+    ],
+    Science: [
+        { front: "Planet we live on?", back: "Earth", score: 0 },
+        { front: "H2O means?", back: "Water", score: 0 }
+    ],
+    English: [
+        { front: "Synonym of happy?", back: "Joyful", score: 0 },
+        { front: "Opposite of fast?", back: "Slow", score: 0 }
+    ],
+    History: [
+        { front: "Who discovered America?", back: "Columbus", score: 0 },
+        { front: "Egypt is famous for?", back: "Pyramids", score: 0 }
+    ]
+};
+
+let currentCategory = "SDG4";
+let cards = categories[currentCategory];
+let index = 0;
+
+/* =======================================================
+   DIFFICULTY SYSTEM (Auto)
+======================================================= */
+function getDifficulty(score) {
+    if (score <= 0) return "Easy";
+    if (score >= 1 && score <= 3) return "Medium";
+    return "Hard";
+}
+
+/* =======================================================
+   FLASHCARD LOGIC
+======================================================= */
+function loadCategory() {
+    currentCategory = document.getElementById("category-select").value;
+    cards = categories[currentCategory];
+    index = 0;
+    updateCard();
+    updateProgress();
+}
+
+function updateCard() {
+    document.getElementById("front").innerText = cards[index].front;
+    document.getElementById("back").innerText = cards[index].back;
+}
+
+function flipCard() {
+    document.getElementById("flip-inner").classList.toggle("flipped");
+}
+
+function markKnown() {
+    cards[index].score--;
+    reorderCards();
+    nextCard();
+}
+
+function markReview() {
+    cards[index].score += 2;
+    reorderCards();
+    nextCard();
+}
+
+function reorderCards() {
+    cards.sort((a, b) => b.score - a.score);
+}
+
+function nextCard() {
+    index = (index + 1) % cards.length;
+    updateCard();
+    updateProgress();
+}
+
+function updateProgress() {
+    let percent = ((index + 1) / cards.length) * 100;
+    document.getElementById("progress-bar").style.width = percent + "%";
+}
+
+/* =======================================================
+   DARK MODE
+======================================================= */
+function toggleDark() {
+    document.body.classList.toggle("dark");
+}
+
+/* =======================================================
+   QUIZ MODE
+======================================================= */
+let quizQuestions = [];
+let quizIndex = 0;
+let quizScore = 0;
+let timer = 15;
+let quizTimer;
+
+function startQuiz() {
+    document.getElementById("flashcard-mode").style.display = "none";
+    document.getElementById("quiz-section").style.display = "block";
+
+    quizQuestions = [...cards];
+    quizIndex = 0;
+    quizScore = 0;
+    timer = 15;
+
+    startTimer();
+    loadQuizQuestion();
+}
+
+function startTimer() {
+    document.getElementById("timer").innerText = timer;
+    quizTimer = setInterval(() => {
+        timer--;
+        document.getElementById("timer").innerText = timer;
+
+        if (timer <= 0) finishQuiz();
+    }, 1000);
+}
+
+function loadQuizQuestion() {
+    if (quizIndex >= quizQuestions.length) return finishQuiz();
+
+    let q = quizQuestions[quizIndex];
+    document.getElementById("quiz-category").innerText = currentCategory;
+    document.getElementById("quiz-question").innerText = q.front;
+
+    let options = [q.back];
+    while (options.length < 4) {
+        let rcat = Object.values(categories);
+        let rcard = rcat[Math.floor(Math.random() * rcat.length)][0].back;
+        if (!options.includes(rcard)) options.push(rcard);
+    }
+
+    options.sort(() => Math.random() - 0.5);
+
+    let html = "";
+    options.forEach(o => {
+        html += `<div class="quiz-option" onclick="selectAnswer('${o}', '${q.back}', this)">${o}</div>`;
+    });
+
+    document.getElementById("quiz-options").innerHTML = html;
+    document.getElementById("quiz-score").innerText = 
+        `Difficulty: ${getDifficulty(q.score)} | Score: ${quizScore}`;
+}
+
+function selectAnswer(option, correct, el) {
+    let choices = document.querySelectorAll(".quiz-option");
+    choices.forEach(c => c.style.pointerEvents = "none");
+
+    if (option === correct) {
+        quizScore++;
+        el.classList.add("correct");
+    } else {
+        el.classList.add("wrong");
+    }
+}
+
+function nextQuiz() {
+    quizIndex++;
+    loadQuizQuestion();
+}
+
+function finishQuiz() {
+    clearInterval(quizTimer);
+    saveScore();
+    document.getElementById("quiz-question").innerText = "Quiz Over!";
+    document.getElementById("quiz-options").innerHTML = "";
+    document.getElementById("quiz-score").innerText =
+        `Final Score: ${quizScore}/${quizQuestions.length}`;
+}
+
+function exitQuiz() {
+    clearInterval(quizTimer);
+    document.getElementById("quiz-section").style.display = "none";
+    document.getElementById("flashcard-mode").style.display = "block";
+}
+
+/* =======================================================
+   LEADERBOARD & STATS
+======================================================= */
+function saveScore() {
+    let board = JSON.parse(localStorage.getItem("leaderboard") || "{}");
+    let history = JSON.parse(localStorage.getItem("quizHistory") || "[]");
+
+    if (!board[currentCategory]) board[currentCategory] = [];
+
+    board[currentCategory].push({
+        score: quizScore,
+        date: new Date().toLocaleDateString()
+    });
+
+    board[currentCategory].sort((a, b) => b.score - a.score);
+    board[currentCategory] = board[currentCategory].slice(0, 5);
+    localStorage.setItem("leaderboard", JSON.stringify(board));
+
+    // Save full history for stats
+    history.push({
+        score: quizScore,
+        date: new Date().toLocaleDateString(),
+        category: currentCategory
+    });
+    localStorage.setItem("quizHistory", JSON.stringify(history));
+}
+
+/* LEADERBOARD */
+function openLeaderboard() {
+    let board = JSON.parse(localStorage.getItem("leaderboard") || "{}");
+    let cat = currentCategory;
+    document.getElementById("leader-cat").innerText = cat;
+
+    let rows = "";
+    if (board[cat]) {
+        board[cat].forEach((entry, i) => {
+            rows += `<tr><td>${i + 1}</td><td>${entry.score}</td><td>${entry.date}</td></tr>`;
+        });
+    } else {
+        rows = `<tr><td colspan="3">No scores yet</td></tr>`;
+    }
+
+    document.getElementById("leaderboard-table").innerHTML = rows;
+    document.getElementById("flashcard-mode").style.display = "none";
+    document.getElementById("leaderboard-section").style.display = "block";
+}
+
+function closeLeaderboard() {
+    document.getElementById("leaderboard-section").style.display = "none";
+    document.getElementById("flashcard-mode").style.display = "block";
+}
+
+/* STATISTICS DASHBOARD */
+function openStats() {
+    let history = JSON.parse(localStorage.getItem("quizHistory") || "[]");
+
+    // Summary
+    let total = history.length;
+    let avg = 0, best = 0, worst = 0;
+    if (total > 0) {
+        let sum = 0;
+        best = history[0].score;
+        worst = history[0].score;
+        history.forEach(h => {
+            sum += h.score;
+            if (h.score > best) best = h.score;
+            if (h.score < worst) worst = h.score;
+        });
+        avg = (sum / total).toFixed(2);
+    }
+
+    document.getElementById("stats-summary").innerHTML =
+        `<p>Total Quizzes: ${total}</p>
+         <p>Average Score: ${avg}</p>
+         <p>Best Score: ${best}</p>
+         <p>Worst Score: ${worst}</p>`;
+
+    // Table
+    let rows = "";
+    history.forEach(h => {
+        rows += `<tr><td>${h.date}</td><td>${h.category}</td><td>${h.score}</td></tr>`;
+    });
+    document.getElementById("stats-table").innerHTML = rows;
+
+    // Bar Chart (last 10 quizzes)
+    let chart = document.getElementById("bar-chart");
+    chart.innerHTML = "";
+    let last10 = history.slice(-10);
+    last10.forEach(h => {
+        let bar = document.createElement("div");
+        bar.className = "bar";
+        bar.style.height = (h.score * 20) + "px"; // scale height
+        bar.title = `${h.category}: ${h.score}`;
+        bar.innerText = h.score;
+        chart.appendChild(bar);
+    });
+
+    document.getElementById("flashcard-mode").style.display = "none";
+    document.getElementById("stats-section").style.display = "block";
+}
+
+function closeStats() {
+    document.getElementById("stats-section").style.display = "none";
+    document.getElementById("flashcard-mode").style.display = "block";
+}
+
+/* =======================================================
+   CUSTOM FLASHCARDS
+======================================================= */
+function addFlashcard() {
+    let f = document.getElementById("new-front").value;
+    let b = document.getElementById("new-back").value;
+
+    if (!f || !b) return alert("Please fill both fields!");
+    categories[currentCategory].push({ front: f, back: b, score: 0 });
+    document.getElementById("new-front").value = "";
+    document.getElementById("new-back").value = "";
+    alert("Flashcard added!");
+}
+</script>
+
+</body>
+</html>
